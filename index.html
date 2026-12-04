@@ -699,10 +699,12 @@ h1.part{font-size:17pt}h2.grp{font-size:12.5pt}h3.sub{font-size:11pt}.ph{font-si
 };
 
 /* ---------- online: เข้าระบบด้วย Google / ขอสิทธิ์ / แอดมินอนุมัติ ---------- */
-let ADMPW=sessionStorage.getItem('apw'),ROLE='admin',TOKEN=null,ME=null,DBN='yala-directory',GMODE='user',reTok=null;
+let SID=(()=>{try{const t=+localStorage.getItem('sidT')||0;if(Date.now()-t<4*3600e3)return localStorage.getItem('sid');localStorage.removeItem('sid');}catch(_){}return null;})(),ADMPW=sessionStorage.getItem('apw'),ROLE='admin',TOKEN=null,ME=null,DBN='yala-directory',GMODE='user',reTok=null;
 async function api(action,extra={},retry=true){
-  let j;try{const r=await fetch(ONLINE.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...(ADMPW!==null?{pw:ADMPW}:{token:TOKEN}),...extra})});j=await r.json();}
+  let j;try{const r=await fetch(ONLINE.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...(SID?{sid:SID}:ADMPW!==null?{pw:ADMPW}:{token:TOKEN}),...extra})});j=await r.json();}
   catch(e){return {ok:false,error:'เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'};}
+  if(j.ok){try{if(j.sid){SID=j.sid;localStorage.setItem('sid',SID);}if(SID)localStorage.setItem('sidT',Date.now());if(j.role)localStorage.setItem('srole',j.role);}catch(_){}}
+  if(!j.ok&&SID&&/หมดอายุ/.test(j.error||'')){SID=null;try{localStorage.removeItem('sid');}catch(_){}if(retry&&(ADMPW!==null||TOKEN))return api(action,extra,false);}
   if(!j.ok&&retry&&ADMPW===null&&/หมดอายุ|โทเคน|เข้าสู่ระบบ/.test(j.error||'')){if(await reauth())return api(action,extra,false);}
   return j;
 }
@@ -731,12 +733,12 @@ function gLogin(msg,cls){
   gBody(`${msg?`<div class="gm ${cls||''}">${msg}</div>`:''}<div class="small muted" style="text-align:center">${GMODE==='admin'?'เข้าสู่ระบบด้วยบัญชี Google ของแอดมิน':'เข้าสู่ระบบด้วยบัญชี Gmail ของท่าน<br>ครั้งแรกต้องกรอกข้อมูลผู้ขอดู และรอแอดมินอนุมัติ'}</div><div class="gb" id="gBtn"></div>`);
   try{google.accounts.id.renderButton($('#gBtn'),{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'th',width:280});}catch(_){$('#gBtn').textContent='กำลังโหลดปุ่มเข้าสู่ระบบ...';}
 }
-function gOut(){try{google.accounts.id.disableAutoSelect();}catch(_){}TOKEN=null;ADMPW=null;sessionStorage.removeItem('tk');sessionStorage.removeItem('apw');}
+function gOut(){try{google.accounts.id.disableAutoSelect();}catch(_){}TOKEN=null;ADMPW=null;SID=null;try{localStorage.removeItem('sid');localStorage.removeItem('srole');}catch(_){}sessionStorage.removeItem('tk');sessionStorage.removeItem('apw');}
 function gateWait(){return new Promise(res=>{
   window.__gateRes=res;gateHTML();gLogin();
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
   s.onload=()=>{google.accounts.id.initialize({client_id:ONLINE.clientId,auto_select:true,cancel_on_tap_outside:false,callback:r=>{TOKEN=r.credential;sessionStorage.setItem('tk',TOKEN);if(reTok){const f=reTok;reTok=null;f(true);return;}gCheck();}});
-    const tk=sessionStorage.getItem('tk');if(ADMPW!==null){GMODE='admin';gCheck();}else if(tk){TOKEN=tk;gCheck();}else{gLogin();google.accounts.id.prompt();}};
+    const tk=sessionStorage.getItem('tk');if(SID){GMODE=localStorage.getItem('srole')==='admin'?'admin':'user';gCheck();}else if(ADMPW!==null){GMODE='admin';gCheck();}else if(tk){TOKEN=tk;gCheck();}else{gLogin();google.accounts.id.prompt();}};
   s.onerror=()=>{if(GMODE!=='admin')gLogin('โหลดระบบเข้าสู่ระบบของ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า','bad');};
   document.head.appendChild(s);
 });}
