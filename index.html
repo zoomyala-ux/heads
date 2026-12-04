@@ -9,7 +9,7 @@ label{display:block;margin-top:12px;font-size:14px;color:#444}#e{color:#c00;font
 <input type="password" id="p" autocomplete="current-password" autofocus placeholder="รหัสผ่าน">
 <label><input type="checkbox" id="r"> จำรหัสบนเครื่องนี้</label><button>เปิดระบบ</button><div id="e"></div></form>
 <script>
-(()=>{const S="1T5qfKZI5efVr2DP+2q6Ug==",V="aCeeM4km57H0nPtE",N=3,IT=310000;let C=null;
+(()=>{const S="0bv/JPn7ZaOnpv+061ln4A==",V="isj0XmAuATC5wzD8",N=3,IT=310000;let C=null;
 const d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function op(pw){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
 const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:d(S),iterations:IT,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);
