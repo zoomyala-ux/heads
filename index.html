@@ -175,7 +175,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
           <label class="full">ฉบับที่จะสร้าง<select id="bPriv"><option value="0">ใช้ภายใน – แสดงเบอร์ทั้งหมด</option><option value="1">เผยแพร่ – ซ่อนมือถือที่ติดต่อได้ (เบอร์ส่วนตัว)</option><option value="2">เผยแพร่ – ซ่อนเบอร์มือถือทั้งหมด</option></select></label>
         </div>
       </div>
-      <button class="btn" id="bMake" style="font-size:17px;padding:10px 22px">📘 สร้าง e-book</button>
+      <button class="btn" id="bMake" style="font-size:17px;padding:10px 22px">📘 สร้าง e-book</button> <button class="btn l" id="bXls" style="font-size:17px;padding:10px 22px">📗 ส่งออก Excel</button>
       <div class="small muted" style="margin-top:6px">ระบบจะเปิดหน้าตัวอย่างเล่มในหน้าต่างใหม่ จัดหน้า A4 ใส่เลขหน้าให้ แล้วกดปุ่ม "บันทึกเป็น PDF"</div>
     </div>
     <div class="card"><div class="row"><b>เลือกหมวดที่จะใส่ในเล่ม</b><span style="flex:1"></span><button class="btn l s" id="bAll">เลือกทั้งหมด</button><button class="btn l s" id="bNone">ไม่เลือก</button></div><div id="bSecs" style="margin-top:8px"></div></div>
@@ -612,6 +612,20 @@ $('#bNone').onclick=()=>{$$('#bSecs input').forEach(x=>x.checked=false);syncF();
 $('#covFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await resize(f,600);await iput('kv','cover',b);renderEbook();};
 $('#covDel').onclick=async()=>{await iput('kv','cover',undefined);renderEbook();};
 const b64=b=>new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b);});
+$('#bXls').onclick=()=>{
+  saveBook();const st=S.settings;const secs=st.secs||[];if(!secs.length)return toast('เลือกหมวดอย่างน้อย 1 กลุ่ม');
+  const pv=+st.priv||0,web=!!st.web;
+  const H=['ลำดับ','ตำแหน่ง','ชื่อ–สกุล','หน่วยงาน','อำเภอ','โทรศัพท์','โทรสาร','สป.มท.','มือถือ'].concat(web?['อีเมล','เว็บไซต์']:[]);
+  const A=[[st.title||'ทำเนียบหัวหน้าส่วนราชการ'],[st.sub||''],['ข้อมูล ณ วันที่ '+(st.asof||'')+(pv?' (ฉบับเผยแพร่)':'')],[]],M=[],gr=[];
+  S.groups.filter(g=>secs.includes(g.code)).forEach(g=>{
+    const rs=sorted(S.records.filter(r=>r.group===g.code&&(st.empty||r.name||vac(r))));if(!rs.length)return;
+    M.push({s:{r:A.length,c:0},e:{r:A.length,c:H.length-1}});gr.push(A.length);A.push([g.name]);A.push(H);
+    rs.forEach((r,i)=>{const mob=[pv<2?r.mobile:'',pv<1&&r.mobile2!==r.mobile?r.mobile2:''].filter(Boolean).join(' , ');
+      A.push([i+1,fullPos(r).t,r.name||(vac(r)?'รอการแต่งตั้ง':''),fullPos(r).app?'':r.unit,r.district?'อ.'+r.district:'',r.tel,r.fax,r.ext,mob].concat(web?[r.email,r.web]:[]));});
+    A.push([]);});
+  const ws=XLSX.utils.aoa_to_sheet(A);ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:H.length-1}},{s:{r:1,c:0},e:{r:1,c:H.length-1}},{s:{r:2,c:0},e:{r:2,c:H.length-1}},...M];
+  ws['!cols']=[6,34,26,34,14,16,16,9,24,26,24].slice(0,H.length).map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'ทำเนียบ');XLSX.writeFile(wb,`${(st.title||'ทำเนียบหัวหน้าส่วนราชการ').replace(/[\\/:*?"<>|]/g,'')}_${stamp()}.xlsx`);toast('ส่งออก Excel แล้ว');};
 $('#bMake').onclick=async()=>{
   saveBook();const st=S.settings;const secs=st.secs||[];
   if(!secs.length)return toast('เลือกหมวดอย่างน้อย 1 กลุ่ม');
