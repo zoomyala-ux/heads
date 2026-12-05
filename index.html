@@ -845,8 +845,9 @@ async function updForm(who){
 <label>ค้นหา<input id="u_q" placeholder="พิมพ์ชื่อหน่วยงานหรือตำแหน่ง เช่น ที่ดิน, นายอำเภอ"></label>
 <label>กลุ่มหน่วยงาน<select id="u_g"><option value="">— ทุกกลุ่ม —</option></select></label>
 <label>ตำแหน่ง / หน่วยงาน<select id="u_r"><option value="">กำลังโหลดรายการ...</option></select></label>
+<div class="small" style="margin-top:6px">หน่วยงานของท่านยังไม่มีในรายการ? <a id="u_new" style="cursor:pointer;color:var(--pri2);font-weight:700">➕ กรอกเพิ่มหน่วยงานใหม่</a></div>
 <div id="u_box"></div>`);
-  bindSw();
+  bindSw();$('#u_new').onclick=()=>{$('#u_r').value='';updNew(who);};
   if(!UPD_U){const d=await api('units');if(!d.ok)return gBody(`<div class="gm bad">${esc(d.error||'โหลดรายการไม่สำเร็จ')}</div>${who}`);UPD_U=d;}
   const gi={};UPD_U.groups.forEach((g,i)=>gi[g.code]=i);
   const recs=UPD_U.recs.slice().sort((a,b)=>(gi[a.g]-gi[b.g])||(a.o-b.o));
@@ -878,15 +879,31 @@ ${UFL.map(([k,t])=>`<label>${t}${k==='note'?`<textarea id="uf_${k}" rows="2">${e
     $('#uf_ph').onchange=async e=>{const f=e.target.files[0];UPD_PH=null;$('#uf_pv').innerHTML='';if(!f)return;UPD_PH=await shrinkImg(f,900);$('#uf_pv').innerHTML=`<img src="${UPD_PH}" style="height:120px;border-radius:8px;margin-top:6px">`;};
     $('#u_send').onclick=()=>updSend('change',who);$('#u_ed').disabled=true;$('#uf_name').focus();};
 }
+const NFL=[['group','กลุ่มหน่วยงาน'],['unit','ชื่อหน่วยงาน'],['position','ตำแหน่งหัวหน้าหน่วยงาน'],['district','อำเภอที่ตั้ง']];
+const YDIST=['เมืองยะลา','เบตง','บันนังสตา','ธารโต','ยะหา','รามัน','กาบัง','กรงปินัง'];
+function updNew(who){
+  UPD_PH=null;UPD_R=null;
+  $('#u_box').innerHTML=`<b style="display:block;margin-top:14px">3. ข้อมูลหน่วยงานใหม่</b><div class="small muted">กรอกเฉพาะที่ทราบ · แอดมินจะตรวจก่อนเพิ่มเข้าทำเนียบ</div>
+<label>กลุ่มหน่วยงาน (กระทรวง/กรม)<select id="uf_group"><option value="">— ไม่แน่ใจ ให้แอดมินจัดกลุ่ม —</option>${UPD_U.groups.map(g=>`<option value="${esc(g.code)}">${esc(g.name)}</option>`).join('')}</select></label>
+<label>ชื่อหน่วยงาน<input id="uf_unit" placeholder="เช่น สำนักงานพลังงานจังหวัดยะลา"></label>
+<label>ตำแหน่งหัวหน้าหน่วยงาน<input id="uf_position" placeholder="เช่น พลังงานจังหวัดยะลา, ผู้อำนวยการ"></label>
+<label>อำเภอที่ตั้ง<select id="uf_district"><option value="">— ไม่ระบุ —</option>${YDIST.map(d=>`<option>${d}</option>`).join('')}</select></label>
+${UFL.map(([k,t])=>`<label>${t}${k==='note'?`<textarea id="uf_${k}" rows="2"></textarea>`:`<input id="uf_${k}"${/mobile|tel|fax/.test(k)?' inputmode="tel"':''}>`}</label>`).join('')}
+<label>รูปหัวหน้าหน่วยงาน (ถ้ามี)<input type="file" id="uf_ph" accept="image/*"></label><div id="uf_pv"></div>
+<button class="btn" id="u_send" style="width:100%;padding:10px;margin-top:12px">📨 ส่งข้อมูลหน่วยงานใหม่ให้แอดมินตรวจ</button>`;
+  $('#uf_ph').onchange=async e=>{const f=e.target.files[0];UPD_PH=null;$('#uf_pv').innerHTML='';if(!f)return;UPD_PH=await shrinkImg(f,900);$('#uf_pv').innerHTML=`<img src="${UPD_PH}" style="height:120px;border-radius:8px;margin-top:6px">`;};
+  $('#u_send').onclick=()=>updSend('new',who);$('#uf_unit').focus();
+}
 function shrinkImg(f,max){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',0.85));};im.onerror=no;im.src=URL.createObjectURL(f);});}
 async function updSend(kind,who){
   const w={};for(const k of['name','position','unit','phone']){const v=k==='phone'?fmtPhone($('#uw_'+k).value):k==='name'?fmtName($('#uw_'+k).value):sp($('#uw_'+k).value);if(!v){$('#uw_'+k).focus();$('#uw_'+k).scrollIntoView({block:'center'});return toast('กรอกข้อมูลผู้แจ้งให้ครบ');}w[k]=v;}
   try{localStorage.setItem('updWho',JSON.stringify(w));}catch(_){}
   let fields={};if(kind==='change'){UFL.forEach(([k])=>fields[k]=$('#uf_'+k).value);fmtRec(fields);}
-  const b=$(kind==='confirm'?'#u_ok':'#u_send');b.disabled=true;const t0=b.textContent;b.textContent='กำลังส่ง...';
-  const r=await api('submit',{id:UPD_R.id,kind,fields,who:w,photo:kind==='change'?UPD_PH:null});
+  if(kind==='new'){NFL.concat(UFL).forEach(([k])=>fields[k]=$('#uf_'+k).value);fmtRec(fields);if(!fields.unit){$('#uf_unit').focus();return toast('กรอกชื่อหน่วยงาน');}if(!fields.position){$('#uf_position').focus();return toast('กรอกตำแหน่งหัวหน้าหน่วยงาน');}}
+  const b=$(kind==='confirm'?'#u_ok':'#u_send');UPD_R=kind==='new'?{id:'',position:fields.position,unit:fields.unit}:UPD_R;b.disabled=true;const t0=b.textContent;b.textContent='กำลังส่ง...';
+  const r=await api('submit',{id:UPD_R.id,kind,fields,who:w,photo:kind!=='confirm'?UPD_PH:null});
   if(!r.ok){b.disabled=false;b.textContent=t0;return toast(r.error||'ส่งไม่สำเร็จ');}
-  $('#u_box').innerHTML=`<div class="gm ok">✅ ส่งแล้ว (เลขที่ ${esc(r.no)})<br><span class="small">${kind==='confirm'?'ยืนยันว่าข้อมูลถูกต้อง':'แจ้งแก้ไขข้อมูล'} · ${esc(fullPos(UPD_R).t)} · ข้อมูลจะมีผลเมื่อแอดมินอนุมัติ</span></div><div class="gl"><button class="btn" id="u_more">แจ้งรายการอื่นต่อ</button></div>`;
+  $('#u_box').innerHTML=`<div class="gm ok">✅ ส่งแล้ว (เลขที่ ${esc(r.no)})<br><span class="small">${kind==='confirm'?'ยืนยันว่าข้อมูลถูกต้อง':kind==='new'?'แจ้งเพิ่มหน่วยงานใหม่':'แจ้งแก้ไขข้อมูล'} · ${esc(kind==='new'?UPD_R.position+' '+UPD_R.unit:fullPos(UPD_R).t)} · ข้อมูลจะมีผลเมื่อแอดมินอนุมัติ</span></div><div class="gl"><button class="btn" id="u_more">แจ้งรายการอื่นต่อ</button></div>`;
   $('#u_r').value='';$('#u_more').onclick=()=>{$('#u_box').innerHTML='';$('#u_r').focus();};
 }
 /* ---------- แอดมิน: ตรวจคำแจ้งอัปเดต ---------- */
@@ -897,14 +914,15 @@ async function renderUpd(){
   const link=(ONLINE&&location.origin+location.pathname)+'#update';
   const tm=s=>s?`${thDate(s)} ${new Date(s).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}`:'';
   const J=s=>{try{return JSON.parse(s||'{}');}catch(_){return {};}};
-  const item=u=>{const old=J(u['ข้อมูลเดิม']),neu=J(u['ข้อมูลใหม่']),cf=u['ประเภท']==='ยืนยันข้อมูลถูกต้อง',cur=S.records.find(r=>r.id===String(u['รหัส']));
-    const rows=cf?'':UFL.filter(([k])=>k in neu).map(([k,t])=>`<tr><td class="muted">${t}</td><td><s class="muted">${esc(old[k]||'—')}</s></td><td><b style="color:var(--ok)">${esc(neu[k]||'(ลบ)')}</b></td></tr>`).join('');
+  const item=u=>{const old=J(u['ข้อมูลเดิม']),neu=J(u['ข้อมูลใหม่']),cf=u['ประเภท']==='ยืนยันข้อมูลถูกต้อง',nw=u['ประเภท']==='เพิ่มหน่วยงานใหม่',cur=nw?null:S.records.find(r=>r.id===String(u['รหัส']));
+    if(nw&&neu.group)neu.group=(S.groups.find(g=>g.code===neu.group)||{name:neu.group}).name;
+    const rows=cf?'':NFL.concat(UFL).filter(([k])=>k in neu).map(([k,t])=>`<tr><td class="muted">${t}</td><td><s class="muted">${esc(old[k]||'—')}</s></td><td><b style="color:var(--ok)">${esc(neu[k]||'(ลบ)')}</b></td></tr>`).join('');
     const stale=cur&&!cf&&Object.keys(neu).some(k=>(cur[k]||'')!==(old[k]||''))?'<div class="small" style="color:var(--bad)">⚠️ ข้อมูลในเครื่องถูกแก้หลังผู้แจ้งส่ง ตรวจให้ดีก่อนอนุมัติ</div>':'';
     return `<div class="card" style="margin:8px 0;padding:10px;border-left:4px solid ${u['สถานะ']==='รอตรวจสอบ'?'#f59e0b':u['สถานะ']==='อนุมัติแล้ว'?'#16a34a':'#dc2626'}" data-no="${esc(u['เลขที่'])}">
-<div><b>${cf?'✅ ยืนยันข้อมูลถูกต้อง':'✏️ แจ้งแก้ไขข้อมูล'}</b> · ${esc(u['ตำแหน่ง/หน่วยงาน'])} <span class="small muted">(${esc(u['รหัส'])})</span></div>
+<div><b>${cf?'✅ ยืนยันข้อมูลถูกต้อง':nw?'➕ แจ้งเพิ่มหน่วยงานใหม่':'✏️ แจ้งแก้ไขข้อมูล'}</b> · ${esc(u['ตำแหน่ง/หน่วยงาน'])} <span class="small muted">(${esc(u['รหัส'])})</span></div>
 <div class="small muted">ผู้แจ้ง ${esc(u['ผู้แจ้ง'])} · ${esc(u['ตำแหน่งผู้แจ้ง'])} ${esc(u['หน่วยงานผู้แจ้ง'])} · โทร ${esc(u['โทรผู้แจ้ง'])} · ${esc(u['อีเมลผู้แจ้ง'])} · ${tm(u['ส่งเมื่อ'])}</div>
-${rows?`<table class="t" style="margin-top:6px"><tr><th>ช่อง</th><th>เดิม</th><th>ใหม่</th></tr>${rows}</table>`:''}${u.photo?`<div class="small" style="margin-top:6px">รูปใหม่:<br><img src="${u.photo}" style="height:120px;border-radius:6px"></div>`:u['รูปใหม่']&&u['สถานะ']==='รอตรวจสอบ'?'<div class="small">มีรูปใหม่ (โหลดไม่ได้)</div>':''}${stale}${!cur?'<div class="small" style="color:var(--bad)">ไม่พบรายการนี้ในข้อมูลเครื่องนี้</div>':''}
-${u['สถานะ']==='รอตรวจสอบ'?`<div style="margin-top:8px;display:flex;gap:6px"><button class="btn s" data-a="ok"${cur?'':' disabled'}>✅ อนุมัติและเผยแพร่</button><button class="btn l s" data-a="no">❌ ไม่อนุมัติ</button></div>`:`<div class="small muted">${esc(u['สถานะ'])} · ${tm(u['พิจารณาเมื่อ'])}</div>`}</div>`;};
+${rows?`<table class="t" style="margin-top:6px"><tr><th>ช่อง</th><th>เดิม</th><th>ใหม่</th></tr>${rows}</table>`:''}${u.photo?`<div class="small" style="margin-top:6px">รูปใหม่:<br><img src="${u.photo}" style="height:120px;border-radius:6px"></div>`:u['รูปใหม่']&&u['สถานะ']==='รอตรวจสอบ'?'<div class="small">มีรูปใหม่ (โหลดไม่ได้)</div>':''}${stale}${nw&&u['สถานะ']==='รอตรวจสอบ'?`<label class="small" style="display:block;margin-top:6px">เพิ่มเข้ากลุ่ม <select class="nwG">${S.groups.map(g=>`<option value="${esc(g.code)}"${(J(u['ข้อมูลใหม่']).group||'')===g.code?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label>`:''}${!cur&&!nw?'<div class="small" style="color:var(--bad)">ไม่พบรายการนี้ในข้อมูลเครื่องนี้</div>':''}
+${u['สถานะ']==='รอตรวจสอบ'?`<div style="margin-top:8px;display:flex;gap:6px"><button class="btn s" data-a="ok"${cur||nw?'':' disabled'}>✅ อนุมัติและเผยแพร่</button><button class="btn l s" data-a="no">❌ ไม่อนุมัติ</button></div>`:`<div class="small muted">${esc(u['สถานะ'])} · ${tm(u['พิจารณาเมื่อ'])}</div>`}</div>`;};
   el.innerHTML=`<div class="row"><b>📝 แจ้งอัปเดตข้อมูลจากหน่วยงาน</b> <span class="small muted">รอตรวจ ${pend.length} รายการ</span><span style="flex:1"></span><button class="btn l s" id="uCopy">📋 คัดลอกลิงก์ให้หน่วยงาน</button></div>
 <div class="small muted">ลิงก์สำหรับหน่วยงาน: <a href="${esc(link)}" target="_blank">${esc(link)}</a> · ผู้แจ้งเข้าด้วย Gmail ไม่ต้องรออนุมัติ · อนุมัติแล้วระบบแก้ข้อมูลและเผยแพร่ให้ทันที</div>
 ${pend.map(item).join('')||'<div class="small muted" style="margin-top:8px">ไม่มีรายการรอตรวจ</div>'}
@@ -912,11 +930,13 @@ ${done.length?`<details style="margin-top:8px"><summary class="small">ที่�
   $('#uCopy').onclick=()=>{navigator.clipboard.writeText(link).then(()=>toast('คัดลอกลิงก์แล้ว'),()=>prompt('คัดลอกลิงก์นี้',link));};
   el.onclick=async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const no=b.closest('[data-no]').dataset.no,u=UPDL.find(x=>String(x['เลขที่'])===no);if(!u)return;
     if(b.dataset.a==='no'){if(!confirm('ไม่อนุมัติคำแจ้งนี้?'))return;b.disabled=true;const r=await api('resolve',{no,ok:false});if(!r.ok){b.disabled=false;return toast(r.error);}toast('บันทึกแล้ว');return renderUpd();}
-    const cur=S.records.find(r=>r.id===String(u['รหัส']));if(!cur)return toast('ไม่พบรายการ');
     if(!confirm('อนุมัติ แก้ข้อมูลในเครื่องนี้ แล้วเผยแพร่ขึ้นระบบทันที?'))return;
+    let cur;if(u['ประเภท']==='เพิ่มหน่วยงานใหม่'){const g=b.closest('[data-no]').querySelector('.nwG').value,rs=sorted(S.records.filter(r=>r.group===g)),last=rs[rs.length-1]||{};const nv=J(u['ข้อมูลใหม่']);delete nv.group;cur={id:nextId(g),group:g,...Object.fromEntries(FIELDS.map(f=>[f,''])),sub:'',order:(last.order||0)+1,photo:false,...nv};fmtRec(cur);S.records.push(cur);u['ประเภท']='_new';}
+    else cur=S.records.find(r=>r.id===String(u['รหัส']));if(!cur)return toast('ไม่พบรายการ');
     el.querySelectorAll('button[data-a]').forEach(x=>x.disabled=true);b.textContent='กำลังบันทึกและเผยแพร่...';
     const neu=J(u['ข้อมูลใหม่']);
-    if(u['ประเภท']==='ยืนยันข้อมูลถูกต้อง'){cur.confirmedAt=new Date().toISOString();cur.confirmedBy=u['ผู้แจ้ง'];logc(`ยืนยันข้อมูลถูกต้อง ${cur.unit||cur.position} (แจ้งโดย ${u['ผู้แจ้ง']})`);}
+    if(u['ประเภท']==='_new'){cur.confirmedAt=new Date().toISOString();cur.confirmedBy=u['ผู้แจ้ง'];logc(`เพิ่มหน่วยงานใหม่ ${cur.unit} (แจ้งโดย ${u['ผู้แจ้ง']})`);}
+    else if(u['ประเภท']==='ยืนยันข้อมูลถูกต้อง'){cur.confirmedAt=new Date().toISOString();cur.confirmedBy=u['ผู้แจ้ง'];logc(`ยืนยันข้อมูลถูกต้อง ${cur.unit||cur.position} (แจ้งโดย ${u['ผู้แจ้ง']})`);}
     else{Object.assign(cur,neu);cur.confirmedAt=new Date().toISOString();cur.confirmedBy=u['ผู้แจ้ง'];logc(`อนุมัติแจ้งแก้ไข ${cur.unit||cur.position} (แจ้งโดย ${u['ผู้แจ้ง']})`);}
     if(u.photo){await setPhoto(cur.id,await (await fetch(u.photo)).blob());}
     touch(cur);await iput('kv','state',S);
