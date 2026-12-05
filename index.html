@@ -733,9 +733,9 @@ function gateHTML(){
 #gate .gt button{flex:1;border:0;background:#fff;padding:10px 4px;font:inherit;cursor:pointer;color:var(--muted)}#gate .gt button.on{background:var(--pri2);color:#fff;font-weight:700}
 #gate .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:520px){#gate .g2{grid-template-columns:1fr}}#gate label{display:block;margin:8px 0 2px;font-size:14px}#gate input,#gate textarea,#gate select{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px}
 #gate .gm{margin:12px 0;padding:10px;border-radius:8px;background:#f1f5f9;font-size:15px}#gate .gm.bad{background:#fef2f2;color:var(--bad)}#gate .gm.ok{background:#f0fdf4;color:var(--ok)}
-#gate .gl{text-align:center;margin-top:10px}#gate .gl a,#gate a.lk{color:var(--pri2);font-size:14px;cursor:pointer}
+#gate .gc{font-size:17px}#gate h2{font-size:25px}#gate .gs{font-size:17px}#gate label{font-size:16px}#gate input,#gate textarea,#gate select,#gate .btn{font-size:17px}#gate .gt button{font-size:15.5px;white-space:nowrap;padding:11px 2px}#gate .gm{font-size:16px}#gate .small{font-size:15px}#gate b{font-size:17px}#gate .gl{text-align:center;margin-top:10px}#gate .gl a,#gate a.lk{color:var(--pri2);font-size:14px;cursor:pointer}
 </style><div class="gc"><h2>ทำเนียบหัวหน้าส่วนราชการ</h2><div class="gs">จังหวัดยะลา</div>
-<div class="gt"><button data-m="user" class="on">👤 ผู้ขอดูข้อมูล</button><button data-m="upd">📝 แจ้งอัปเดต</button><button data-m="admin">🔐 แอดมิน</button></div>
+<div class="gt"><button data-m="user" class="on">👤 ขอดูข้อมูล</button><button data-m="upd">📝 แจ้งอัปเดต</button><button data-m="admin">🔐 แอดมิน</button></div>
 <div id="gBody"></div></div>`;
   document.body.appendChild(d);
   const sel=()=>d.querySelectorAll('.gt button').forEach(x=>x.classList.toggle('on',x.dataset.m===GMODE));
