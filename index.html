@@ -293,7 +293,7 @@ function iget(store,key){return new Promise(ok=>{const q=IDB.transaction(store).
 function iput(store,key,val){return new Promise(ok=>{const t=IDB.transaction(store,'readwrite');val===undefined?t.objectStore(store).delete(key):t.objectStore(store).put(val,key);t.oncomplete=()=>ok();t.onerror=()=>{toast('บันทึกไม่สำเร็จ');ok();};});}
 function ikeys(store){return new Promise(ok=>{const q=IDB.transaction(store).objectStore(store).getAllKeys();q.onsuccess=()=>ok(q.result);});}
 let S, saveT;
-function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{await iput('kv','state',S);const s=$('#saved');s.textContent='✓ บันทึกแล้ว';setTimeout(()=>s.textContent='',1500);},250);}
+function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{await iput('kv','state',S);cloudQueue();const s=$('#saved');s.textContent='✓ บันทึกแล้ว';setTimeout(()=>s.textContent='',1500);},250);}
 function logc(text){S.log.unshift({at:new Date().toISOString(),text});S.log.length=Math.min(S.log.length,300);}
 const PH={};
 function cropBlob(b,c){return new Promise(ok=>{const img=new Image();img.onload=()=>{const sx=c.x*img.width,sy=c.y*img.height,sw=c.w*img.width,sh=c.h*img.height,k=Math.min(1,720/sh),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(sw*k));cv.height=Math.max(1,Math.round(sh*k));cv.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);cv.toBlob(ok,'image/jpeg',.9);};img.onerror=()=>ok(b);img.src=URL.createObjectURL(b);});}
@@ -301,7 +301,7 @@ async function photoBlob(id){const b=await iget('photos',id);if(!b)return null;c
 const vac=r=>!r.name&&/รอการแต่งตั้ง/.test(r.note||'');
 function tierC(r){const p=(r.position||'').trim();return /^ผู้ว่าราชการจังหวัด/.test(p)?' gov':/^รองผู้ว่าราชการจังหวัด/.test(p)?' vgov':'';}
 async function photoURL(id){if(id in PH)return PH[id];const b=await photoBlob(id);PH[id]=b?URL.createObjectURL(b):null;return PH[id];}
-async function setPhoto(id,blob){if(PH[id])URL.revokeObjectURL(PH[id]);delete PH[id];await iput('photos',id,blob||undefined);const r=S.records.find(x=>x.id===id);if(r){r.photo=!!blob;r.crop=null;touch(r);}save();}
+async function setPhoto(id,blob){if(PH[id])URL.revokeObjectURL(PH[id]);delete PH[id];phMark(id);await iput('photos',id,blob||undefined);const r=S.records.find(x=>x.id===id);if(r){r.photo=!!blob;r.crop=null;touch(r);}save();}
 function resize(file,max=480){return new Promise(ok=>{const img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>ok(b),'image/jpeg',.85);};img.src=URL.createObjectURL(file);});}
 
 function seedState(){
@@ -552,7 +552,7 @@ function dl(name,blob){const a=document.createElement('a');a.href=URL.createObje
 const stamp=()=>new Date().toISOString().slice(0,10);
 $('#mBak').onclick=async()=>{const photos={};for(const k of await ikeys('photos')){const b=await iget('photos',k);photos[k]=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b);});}S.lastBackup=new Date().toISOString();save();dl(`สำรอง_ทำเนียบยะลา_${stamp()}.json`,new Blob([JSON.stringify({app:'yala-directory-2',state:S,photos})],{type:'application/json'}));renderManage();};
 $('#mRes').onclick=()=>$('#mResF').click();
-$('#mResF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.state||!d.state.records)throw 0;if(!confirm(`กู้คืนข้อมูล ${d.state.records.length} รายการ จากไฟล์นี้? ข้อมูลปัจจุบันจะถูกแทนที่`))return;S=d.state;migrate(S);for(const k of await ikeys('photos'))await iput('photos',k,undefined);for(const[k,v]of Object.entries(d.photos||{}))await iput('photos',k,await (await fetch(v)).blob());Object.keys(PH).forEach(k=>delete PH[k]);logc('กู้คืนจากไฟล์สำรอง '+f.name);await iput('kv','state',S);toast('กู้คืนเรียบร้อย');refresh();}catch(_){toast('ไฟล์ไม่ถูกต้อง');}e.target.value='';};
+$('#mResF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.state||!d.state.records)throw 0;if(!confirm(`กู้คืนข้อมูล ${d.state.records.length} รายการ จากไฟล์นี้? ข้อมูลปัจจุบันจะถูกแทนที่`))return;S=d.state;migrate(S);for(const k of await ikeys('photos'))await iput('photos',k,undefined);for(const[k,v]of Object.entries(d.photos||{}))await iput('photos',k,await (await fetch(v)).blob());Object.keys(PH).forEach(k=>delete PH[k]);logc('กู้คืนจากไฟล์สำรอง '+f.name);await iput('kv','state',S);cloudQueue(true);toast('กู้คืนเรียบร้อย');refresh();}catch(_){toast('ไฟล์ไม่ถูกต้อง');}e.target.value='';};
 const XH=['รหัส','รหัสกลุ่ม','กลุ่มหน่วยงาน','หน่วยงานย่อย','หน่วยงาน','อำเภอ','สังกัด','ตำแหน่ง','ชื่อ-สกุล','โทรศัพท์','โทรสาร','สป.มท.','มือถือประจำตำแหน่ง','มือถือที่ติดต่อได้','อีเมล','เว็บไซต์','หมายเหตุ','แก้ไขล่าสุด'];
 const XF=['sub','unit','district','ministry','position','name','tel','fax','ext','mobile','mobile2','email','web','note'];
 $('#mXls').onclick=()=>{const rows=sorted(S.records).map(r=>[r.id,r.group,gOf(r.group).name,...XF.map(f=>r[f]),r.updatedAt?thDate(r.updatedAt):'']);const ws=XLSX.utils.aoa_to_sheet([XH,...rows]);ws['!cols']=[9,7,30,16,36,11,20,28,26,15,13,9,15,15,24,22,18,12].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'ทำเนียบ');XLSX.writeFile(wb,`ทำเนียบหัวหน้าส่วนราชการ_ยะลา_${stamp()}.xlsx`);};
@@ -609,8 +609,8 @@ function saveBook(){const st=S.settings;BS.forEach((id,i)=>{const el=$('#'+id);s
 $('#t-ebook').addEventListener('change',e=>{if(e.target.dataset.f!==undefined)e.target.closest('.sec').querySelectorAll('[data-g]').forEach(x=>x.checked=e.target.checked);if(e.target.id==='covFile')return;syncF();saveBook();});
 $('#bAll').onclick=()=>{$$('#bSecs input').forEach(x=>x.checked=true);syncF();saveBook();};
 $('#bNone').onclick=()=>{$$('#bSecs input').forEach(x=>x.checked=false);syncF();saveBook();};
-$('#covFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await resize(f,600);await iput('kv','cover',b);renderEbook();};
-$('#covDel').onclick=async()=>{await iput('kv','cover',undefined);renderEbook();};
+$('#covFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await resize(f,600);await iput('kv','cover',b);phMark('_cover');cloudQueue();renderEbook();};
+$('#covDel').onclick=async()=>{await iput('kv','cover',undefined);phMark('_cover');cloudQueue();renderEbook();};
 const b64=b=>new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b);});
 $('#bXls').onclick=()=>{
   saveBook();const st=S.settings;const secs=st.secs||[];if(!secs.length)return toast('เลือกหมวดอย่างน้อย 1 กลุ่ม');
@@ -793,7 +793,7 @@ async function gCheck(){
 function bindSw(){}
 async function loadPayload(d){
   S=d.state;migrate(S);for(const k of await ikeys('photos'))await iput('photos',k,undefined);
-  for(const[k,v]of Object.entries(d.photos||{}))await iput('photos',k,await (await fetch(v)).blob());
+  for(const[k,v]of Object.entries(d.photos||{})){const b=await (await fetch(v)).blob();if(k==='_cover')await iput('kv','cover',b);else await iput('photos',k,b);}
   Object.keys(PH).forEach(k=>delete PH[k]);await iput('kv','state',S);
 }
 async function pullServer(){
@@ -802,10 +802,10 @@ async function pullServer(){
   if(!d.data){if(ROLE==='admin')toast('ยังไม่มีข้อมูลในระบบออนไลน์: กู้คืนจากไฟล์สำรอง แล้วกด “เผยแพร่”');else alert('ยังไม่มีข้อมูลในระบบ');return ROLE==='admin';}
   await loadPayload(d.data);return true;
 }
-async function payload(){const photos={};for(const k of await ikeys('photos')){const b=await iget('photos',k);photos[k]=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b);});}return {app:'yala-directory-2',state:S,photos};}
+async function payload(){const photos={};for(const k of await ikeys('photos')){const b=await iget('photos',k);if(b)photos[k]=await b64(b);}const cv=await iget('kv','cover');if(cv)photos._cover=await b64(cv);return {app:'yala-directory-2',state:S,photos};}
 function roleUI(){
   const h=$('header');const u=document.createElement('div');u.style.cssText='margin-left:auto;font-size:13px;display:flex;gap:8px;align-items:center';
-  u.innerHTML=`<span>${ROLE==='admin'?'🔐 แอดมิน':'👤 '+esc(ME.name||'')}</span><a class="btn l s" href="#update" onclick="setTimeout(()=>location.reload(),0)">📝 แจ้งอัปเดต</a> <button class="btn l s" id="gLogout">ออกจากระบบ</button>`;h.appendChild(u);
+  u.innerHTML=`${ROLE==='admin'?'<span id="cloudSt" class="small" style="opacity:.9"></span>':''}<span>${ROLE==='admin'?'🔐 แอดมิน':'👤 '+esc(ME.name||'')}</span><a class="btn l s" href="#update" onclick="setTimeout(()=>location.reload(),0)">📝 แจ้งอัปเดต</a> <button class="btn l s" id="gLogout">ออกจากระบบ</button>`;h.appendChild(u);
   $('#gLogout').onclick=async()=>{if(ROLE==='viewer'){IDB.close();indexedDB.deleteDatabase(DBN);}gOut();location.reload();};
   if(ROLE==='viewer'){$$('#nav button').forEach(b=>{if(b.dataset.t==='entry'||b.dataset.t==='manage')b.remove();});$('#bAdd').remove();$('#res').onclick=null;}
   else{const b=document.createElement('button');b.dataset.t='access';b.textContent='👥 สิทธิ์ผู้ใช้';$('#nav').appendChild(b);$('#mReset').closest('.row').remove();accBadge();}
@@ -952,17 +952,37 @@ ${done.length?`<details style="margin-top:8px"><summary class="small">ที่�
     const p=await api('publish',{data:await payload()});if(!p.ok){alert('แก้ข้อมูลในเครื่องแล้ว แต่เผยแพร่ไม่สำเร็จ: '+p.error);return renderUpd();}
     S.lastPublish=p.at;await iput('kv','state',S);await api('resolve',{no,ok:true});toast('อนุมัติและเผยแพร่แล้ว');refresh();renderUpd();};
 }
+/* ---------- บันทึกขึ้นระบบออนไลน์อัตโนมัติ (แอดมิน) ---------- */
+let SYNC_FULL=false,syncT=null,syncing=false;
+const PHD=new Set((()=>{try{return JSON.parse(localStorage.getItem('cphd')||'[]');}catch(_){return [];}})());
+function phMark(id){PHD.add(id);try{localStorage.setItem('cphd',JSON.stringify([...PHD]));}catch(_){}}
+function cloudUI(t,bad){const e=$('#cloudSt');if(e){e.textContent=t;e.style.color=bad?'#fecaca':'';}}
+function cloudQueue(full){if(!(ONLINE&&ROLE==='admin'&&S))return;if(full)SYNC_FULL=true;try{localStorage.setItem('cdirty','1');if(SYNC_FULL)localStorage.setItem('cfull','1');}catch(_){}cloudUI('⏳ รอบันทึกขึ้นระบบ...');clearTimeout(syncT);syncT=setTimeout(cloudSync,full?200:3000);}
+async function cloudSync(){
+  if(syncing){clearTimeout(syncT);syncT=setTimeout(cloudSync,2000);return;}
+  if((S.records||[]).length<50){cloudUI('⚠️ ข้อมูลในเครื่องไม่ครบ ไม่ได้บันทึกขึ้นระบบ',true);return;}
+  syncing=true;cloudUI('☁️ กำลังบันทึกขึ้นระบบ...');
+  const full=SYNC_FULL||localStorage.getItem('cfull')==='1',ids=[...PHD];PHD.clear();SYNC_FULL=false;try{localStorage.removeItem('cphd');localStorage.removeItem('cfull');}catch(_){}
+  let r;try{if(full)r=await api('publish',{data:await payload()});
+    else{const ph={};for(const id of ids){const b=id==='_cover'?await iget('kv','cover'):await iget('photos',id);ph[id]=b?await b64(b):null;}r=await api('sync',{state:S,ph});}}catch(e){r={ok:false,error:String(e)};}
+  syncing=false;
+  if(!r.ok){ids.forEach(phMark);if(full){SYNC_FULL=true;try{localStorage.setItem('cfull','1');}catch(_){}}cloudUI('⚠️ บันทึกขึ้นระบบไม่สำเร็จ จะลองใหม่อัตโนมัติ',true);clearTimeout(syncT);syncT=setTimeout(cloudSync,15000);return;}
+  S.lastPublish=r.at;await iput('kv','state',S);
+  if(!PHD.size&&!SYNC_FULL){try{localStorage.removeItem('cdirty');}catch(_){}cloudUI('☁️ บันทึกขึ้นระบบแล้ว '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}));}
+}
+window.addEventListener('beforeunload',e=>{if(ONLINE&&ROLE==='admin'&&localStorage.getItem('cdirty')==='1'){e.preventDefault();e.returnValue='';}});
 /* ---------- boot ---------- */
 (async()=>{
   if(ONLINE){ROLE=await gateWait();if(ROLE==='viewer')DBN='yala-view';}
   try{IDB=await idb();S=await iget('kv','state');}catch(e){alert('เบราว์เซอร์นี้ไม่รองรับการเก็บข้อมูล');return;}
-  if(ONLINE&&(ROLE==='viewer'||!S||(S.records||[]).length<50)){if(!await pullServer())return;S=await iget('kv','state');}
+  const cdirty=ONLINE&&ROLE==='admin'&&S&&(S.records||[]).length>=50&&localStorage.getItem('cdirty')==='1';
+  if(ONLINE&&!cdirty){if(!await pullServer())return;S=await iget('kv','state');}
   if(!S){S=seedState();try{const o=JSON.parse(localStorage.getItem('yala-directory-v4')||'null');if(o&&o.records&&o.records.length){const m={};o.records.forEach(r=>m[r.id]=r);S.records.forEach(r=>{const x=m[r.id];if(x)FIELDS.forEach(f=>{if(x[f])r[f]=x[f];});});logc('ดึงข้อมูลที่แก้ไขไว้ในระบบเดิมมาใส่');}}catch(_){}await iput('kv','state',S);}
   if(migrate(S))await iput('kv','state',S);
   {const done=S.updB||(S.mig>=11?1:0),todo=UPD.filter(x=>(x.b||1)>done&&(!ONLINE||S.records.some(r=>r.id===x.target)));
    if(todo.length&&ROLE!=='viewer'){fillSelects();try{await applyGF(todo,true);}catch(e){console.error(e);}S.mig=Math.max(S.mig||0,11);S.updB=UPDB;await iput('kv','state',S);toast(ONLINE?'เพิ่มรูป/ข้อมูลใหม่ในเครื่องแล้ว — กด "เผยแพร่" ในแท็บสิทธิ์ผู้ใช้เพื่อส่งขึ้นระบบ':'อัปเดตข้อมูลหัวหน้าส่วนล่าสุดแล้ว');}}
   fillSelects();if(S.settings.vStyle==='table')$('#vStyle').value='table';renderSearch();
-  if(ONLINE)roleUI();
+  if(ONLINE){roleUI();if(ROLE==='admin'){if(cdirty)cloudQueue(true);else cloudUI('☁️ ข้อมูลล่าสุดจากระบบ');}}
 })();
 const MAIN=new Set(["กองอำนวยการรักษาความมั่นคงภายในจังหวัดยะลา", "การไฟฟ้าส่วนภูมิภาคจังหวัดยะลา", "ตำรวจภูธรจังหวัดยะลา", "ที่ทำการปกครองจังหวัดยะลา", "สำนักงานการท่องเที่ยวและกีฬาจังหวัดยะลา", "สำนักงานคลังจังหวัดยะลา", "สำนักงานทรัพยากรธรรมชาติและสิ่งแวดล้อมจังหวัดยะลา", "สำนักงานที่ดินจังหวัดยะลา", "สำนักงานท้องถิ่นจังหวัดยะลา", "สำนักงานประชาสัมพันธ์จังหวัดยะลา", "สำนักงานพลังงานจังหวัดยะลา", "สำนักงานพัฒนาการจังหวัดยะลา", "สำนักงานพัฒนาสังคมและความมั่นคงของมนุษย์จังหวัดยะลา", "สำนักงานพาณิชย์จังหวัดยะลา", "สำนักงานยุติธรรมจังหวัดยะลา", "สำนักงานวัฒนธรรมจังหวัดยะลา", "สำนักงานศึกษาธิการจังหวัดยะลา", "สำนักงานสาธารณสุขจังหวัดยะลา", "สำนักงานอุตสาหกรรมจังหวัดยะลา", "สำนักงานเกษตรและสหกรณ์จังหวัดยะลา", "สำนักงานแรงงานจังหวัดยะลา"]);
 const isDistLvl=r=>/^สถานีตำรวจภูธร|อำเภอ|สาขา/.test(r.unit||'')||(!!r.district&&!/จังหวัด/.test(r.unit||''));
