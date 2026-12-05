@@ -854,7 +854,7 @@ async function updForm(who){
 <label>ค้นหา<input id="u_q" placeholder="พิมพ์ชื่อหน่วยงานหรือตำแหน่ง เช่น ที่ดิน, นายอำเภอ"></label>
 <label>กลุ่มหน่วยงาน<select id="u_g"><option value="">— ทุกกลุ่ม —</option></select></label>
 <label>ตำแหน่ง / หน่วยงาน<select id="u_r"><option value="">กำลังโหลดรายการ...</option></select></label>
-<button type="button" id="u_new" style="display:block;width:100%;margin-top:12px;padding:12px;border:2px dashed #f59e0b;background:#fffbeb;color:#92400e;border-radius:10px;font:inherit;font-size:17px;font-weight:700;cursor:pointer">➕ หน่วยงานของท่านยังไม่มีในรายการ?<br><span style="font-size:15px;font-weight:600">กดที่นี่เพื่อกรอกเพิ่มหน่วยงานใหม่</span></button>
+<button type="button" id="u_new" style="display:block;width:100%;margin-top:12px;padding:12px;border:2px dashed #f59e0b;background:#fffbeb;color:#92400e;border-radius:10px;font:inherit;font-size:17px;font-weight:700;cursor:pointer">🔍 ค้นหาในช่องด้านบนแล้วไม่พบหน่วยงานของท่าน?<br><span style="font-size:15px;font-weight:600">แจ้งเพิ่มหน่วยงานที่ยังไม่มีในทำเนียบ (ถ้ามีอยู่แล้ว ให้เลือกจากรายการด้านบนแทน)</span></button>
 <div id="u_box"></div>`);
   bindSw();$('#u_new').onclick=()=>{$('#u_r').value='';updNew(who);};
   if(!UPD_U){const d=await api('units');if(!d.ok)return gBody(`<div class="gm bad">${esc(d.error||'โหลดรายการไม่สำเร็จ')}</div>${who}`);UPD_U=d;}
@@ -895,13 +895,18 @@ function updNew(who){
   UPD_PH=null;UPD_R=null;
   $('#u_box').innerHTML=`<b style="display:block;margin-top:14px">3. ข้อมูลหน่วยงานใหม่</b><div class="small muted">กรอกเฉพาะที่ทราบ · แอดมินจะตรวจก่อนเพิ่มเข้าทำเนียบ</div>
 <label>กลุ่มหน่วยงาน (กระทรวง/กรม)<select id="uf_group"><option value="">— ไม่แน่ใจ ให้แอดมินจัดกลุ่ม —</option>${UPD_U.groups.map(g=>`<option value="${esc(g.code)}">${esc(g.name)}</option>`).join('')}</select></label>
-<label>ชื่อหน่วยงาน<input id="uf_unit" placeholder="เช่น สำนักงานพลังงานจังหวัดยะลา"></label>
+<label>ชื่อหน่วยงาน<input id="uf_unit" placeholder="เช่น สำนักงานพลังงานจังหวัดยะลา"></label><div id="uf_dup"></div>
 <label>ตำแหน่งหัวหน้าหน่วยงาน<input id="uf_position" placeholder="เช่น พลังงานจังหวัดยะลา, ผู้อำนวยการ"></label>
 <label>อำเภอที่ตั้ง<select id="uf_district"><option value="">— ไม่ระบุ —</option>${YDIST.map(d=>`<option>${d}</option>`).join('')}</select></label>
 ${UFL.map(([k,t])=>`<label>${t}${k==='note'?`<textarea id="uf_${k}" rows="2"></textarea>`:`<input id="uf_${k}"${/mobile|tel|fax/.test(k)?' inputmode="tel"':''}>`}</label>`).join('')}
 <label>รูปหัวหน้าหน่วยงาน (ถ้ามี)<input type="file" id="uf_ph" accept="image/*"></label><div id="uf_pv"></div>
 <button class="btn" id="u_send" style="width:100%;padding:10px;margin-top:12px">📨 ส่งข้อมูลหน่วยงานใหม่ให้แอดมินตรวจ</button>`;
   $('#uf_ph').onchange=async e=>{const f=e.target.files[0];UPD_PH=null;$('#uf_pv').innerHTML='';if(!f)return;UPD_PH=await shrinkImg(f,900);$('#uf_pv').innerHTML=`<img src="${UPD_PH}" style="height:120px;border-radius:8px;margin-top:6px">`;};
+  const NN=x=>String(x||'').replace(/\s+/g,'').replace(/จังหวัดยะลา|สำนักงาน|ประจำ/g,'');
+  $('#uf_unit').oninput=()=>{const q=NN($('#uf_unit').value);const box=$('#uf_dup');if(q.length<3){box.innerHTML='';return;}
+    const m=UPD_U.recs.filter(x=>{const u=NN(x.u),p=NN(x.p);return (u&&(u.includes(q)||q.includes(u)&&u.length>3))||p.includes(q);}).slice(0,6);
+    box.innerHTML=m.length?`<div class="gm bad" style="font-size:15px">⚠️ มีหน่วยงานคล้ายกันอยู่ในทำเนียบแล้ว ถ้าเป็นหน่วยงานเดียวกัน ให้กดเลือกด้านล่างเพื่ออัปเดตข้อมูลแทนการเพิ่มใหม่${m.map(x=>`<br><a class="lk" data-pick="${esc(x.id)}" style="cursor:pointer;color:var(--pri2);font-weight:700">→ ${esc(x.p)} · ${esc(x.u)}</a>`).join('')}</div>`:'';};
+  $('#uf_dup').onclick=e=>{const a=e.target.closest('[data-pick]');if(!a)return;$('#u_r').value=a.dataset.pick;$('#u_r').scrollIntoView({block:'center'});updShow(a.dataset.pick,who);};
   $('#u_send').onclick=()=>updSend('new',who);$('#uf_unit').focus();
 }
 function shrinkImg(f,max){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',0.85));};im.onerror=no;im.src=URL.createObjectURL(f);});}
