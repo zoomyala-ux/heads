@@ -822,6 +822,7 @@ async function renderAccess(){
   el.innerHTML=`<div class="card"><div class="row"><b>ข้อมูลในระบบออนไลน์</b><span style="flex:1"></span>
 <button class="btn" id="aPub">⬆️ เผยแพร่ข้อมูลในเครื่องนี้ขึ้นระบบ</button><button class="btn l" id="aPull">⬇️ โหลดข้อมูลจากระบบมาที่เครื่องนี้</button></div>
 <div class="small muted" style="margin-top:6px">ผู้ใช้ที่ได้รับอนุมัติจะเห็นข้อมูลชุดที่เผยแพร่ล่าสุด · แก้ไขข้อมูลแล้วต้องกด “เผยแพร่” ทุกครั้ง</div></div>
+<div class="card" id="aImp" style="display:none"></div>
 <div class="card" id="aUpd">กำลังโหลดแจ้งอัปเดตข้อมูล...</div>
 <div class="card"><b>คำขอเข้าดูข้อมูล</b> <span class="small muted">${reqs.length} คำขอ · รออนุมัติ ${pend}</span>
 <div style="overflow:auto;margin-top:8px"><table class="t" id="aReq"><tr><th>สถานะ</th><th>ชื่อ–สกุล</th><th>ตำแหน่ง / หน่วยงาน</th><th>โทรศัพท์</th><th>เลขบัตร</th><th>วัตถุประสงค์</th><th>ยื่นเมื่อ</th><th></th></tr>
@@ -835,7 +836,7 @@ ${d.logs.map(l=>`<tr><td class="small">${tm(l['เวลา'])}</td><td>${esc(l[
     const r=await api('decide',{email:em,ok:a==='ok',revoke:a==='revoke'});if(!r.ok){b.disabled=false;return toast(r.error);}toast('บันทึกแล้ว');renderAccess();};
   $('#aPub').onclick=async()=>{if(S.records.length<100&&!confirm(`⚠️ ข้อมูลในเครื่องนี้มีแค่ ${S.records.length} รายการ (ปกติมีกว่า 300) อาจเป็นข้อมูลไม่ครบ\nถ้าเผยแพร่ ข้อมูลออนไลน์จะเหลือเท่านี้ ยืนยันหรือไม่?`))return;if(!confirm(`เผยแพร่ข้อมูลในเครื่องนี้ (${S.records.length} รายการ) ขึ้นระบบ? ข้อมูลออนไลน์เดิมจะถูกแทนที่`))return;const b=$('#aPub');b.disabled=true;b.textContent='กำลังเผยแพร่...';
     const r=await api('publish',{data:await payload()});b.disabled=false;b.textContent='⬆️ เผยแพร่ข้อมูลในเครื่องนี้ขึ้นระบบ';if(!r.ok)return alert(r.error);S.lastPublish=r.at;save();logc('เผยแพร่ข้อมูลขึ้นระบบออนไลน์');toast('เผยแพร่เรียบร้อย');renderAccess();};
-  renderUpd();
+  renderUpd();renderImp();
   $('#aPull').onclick=async()=>{if(!confirm('โหลดข้อมูลจากระบบมาแทนข้อมูลในเครื่องนี้?'))return;if(await pullServer()){toast('โหลดเรียบร้อย');fillSelects();renderAccess();}};
 }
 
@@ -951,6 +952,22 @@ ${done.length?`<details style="margin-top:8px"><summary class="small">ที่�
     touch(cur);await iput('kv','state',S);
     const p=await api('publish',{data:await payload()});if(!p.ok){alert('แก้ข้อมูลในเครื่องแล้ว แต่เผยแพร่ไม่สำเร็จ: '+p.error);return renderUpd();}
     S.lastPublish=p.at;await iput('kv','state',S);await api('resolve',{no,ok:true});toast('อนุมัติและเผยแพร่แล้ว');refresh();renderUpd();};
+}
+/* ---------- ชุดหน่วยงานเพิ่มใหม่ที่เตรียมไว้บนเว็บ (กดนำเข้าได้จากทุกเครื่อง) ---------- */
+async function renderImp(){
+  const el=$('#aImp');if(!el)return;let L=[];try{L=await (await fetch('imports/index.json?'+Date.now(),{cache:'no-store'})).json();}catch(_){return;}
+  const done=S.imported||[];L=L.filter(b=>!done.includes(b.id));if(!L.length){el.style.display='none';return;}
+  el.style.display='';el.innerHTML=`<b>📥 หน่วยงานที่เตรียมไว้รอนำเข้า</b><div class="small muted">กดนำเข้าแล้วระบบเพิ่มเข้าทำเนียบและบันทึกขึ้นระบบให้ทันที (ข้ามรายการที่มีอยู่แล้ว)</div>`+L.map(b=>`<div class="row" style="margin-top:8px"><span>${esc(b.title)} · ${b.count} รายการ</span><span style="flex:1"></span><button class="btn s" data-imp="${esc(b.id)}" data-f="${esc(b.file)}">นำเข้า</button></div>`).join('');
+  el.onclick=async e=>{const b=e.target.closest('button[data-imp]');if(!b)return;if(!confirm('นำเข้า '+b.closest('.row').textContent.trim()+' ?'))return;b.disabled=true;b.textContent='กำลังนำเข้า...';
+    let d;try{d=await (await fetch(b.dataset.f+'?'+Date.now(),{cache:'no-store'})).json();}catch(_){b.disabled=false;b.textContent='นำเข้า';return toast('โหลดชุดข้อมูลไม่สำเร็จ');}
+    const N=x=>String(x||'').replace(/\s+/g,'');let add=0,skip=0,ng=0;
+    for(const [g,gn,unit,dist,pos,tel,note] of d.rows){
+      if(!S.groups.some(x=>x.code===g)){S.groups.push({code:g,name:gn,ministry:gn,folder:'6_อื่นๆ',short:''});if(S.settings&&Array.isArray(S.settings.secs))S.settings.secs.push(g);ng++;}
+      if(S.records.some(r=>N(r.unit)===N(unit)&&N(r.position)===N(pos))){skip++;continue;}
+      const rs=sorted(S.records.filter(r=>r.group===g)),last=rs[rs.length-1]||{};
+      const r={id:nextId(g),group:g,...Object.fromEntries(FIELDS.map(f=>[f,''])),sub:'',order:(last.order||0)+1,photo:false,unit,district:dist,position:pos,tel,note};fmtRec(r);touch(r);S.records.push(r);add++;}
+    S.imported=(S.imported||[]).concat(d.id);logc(`นำเข้าชุด ${d.title}: เพิ่ม ${add} ข้าม ${skip} กลุ่มใหม่ ${ng}`);save();fillSelects();refresh();
+    toast(`นำเข้าแล้ว เพิ่ม ${add} รายการ${skip?` (ข้ามที่มีอยู่แล้ว ${skip})`:''}`);renderImp();};
 }
 /* ---------- บันทึกขึ้นระบบออนไลน์อัตโนมัติ (แอดมิน) ---------- */
 let SYNC_FULL=false,syncT=null,syncing=false;
