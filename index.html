@@ -713,7 +713,7 @@ h1.part{font-size:17pt}h2.grp{font-size:12.5pt}h3.sub{font-size:11pt}.ph{font-si
 };
 
 /* ---------- online: เข้าระบบด้วย Google / ขอสิทธิ์ / แอดมินอนุมัติ ---------- */
-let SID=(()=>{try{const t=+localStorage.getItem('sidT')||0;if(Date.now()-t<4*3600e3)return localStorage.getItem('sid');localStorage.removeItem('sid');}catch(_){}return null;})(),ADMPW=sessionStorage.getItem('apw'),ROLE='admin',TOKEN=null,ME=null,DBN='yala-directory',GMODE='user',reTok=null;
+let SID=(()=>{try{const t=+localStorage.getItem('sidT')||0;if(Date.now()-t<7*24*3600e3)return localStorage.getItem('sid');localStorage.removeItem('sid');}catch(_){}return null;})(),ADMPW=sessionStorage.getItem('apw'),ROLE='admin',TOKEN=null,ME=null,DBN='yala-directory',GMODE='user',reTok=null;
 async function api(action,extra={},retry=true){
   let j;try{const r=await fetch(ONLINE.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...(SID?{sid:SID}:ADMPW!==null?{pw:ADMPW}:{token:TOKEN}),...extra})});j=await r.json();}
   catch(e){return {ok:false,error:'เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'};}
