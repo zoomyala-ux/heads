@@ -821,7 +821,7 @@ ${d.logs.map(l=>`<tr><td class="small">${tm(l['เวลา'])}</td><td>${esc(l[
   $('#aReq').onclick=async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const em=b.closest('tr').dataset.e,a=b.dataset.a;
     if(a==='revoke'&&!confirm('ยกเลิกสิทธิ์เข้าดูของ '+em+'?'))return;b.disabled=true;
     const r=await api('decide',{email:em,ok:a==='ok',revoke:a==='revoke'});if(!r.ok){b.disabled=false;return toast(r.error);}toast('บันทึกแล้ว');renderAccess();};
-  $('#aPub').onclick=async()=>{if(!confirm(`เผยแพร่ข้อมูลในเครื่องนี้ (${S.records.length} รายการ) ขึ้นระบบ? ข้อมูลออนไลน์เดิมจะถูกแทนที่`))return;const b=$('#aPub');b.disabled=true;b.textContent='กำลังเผยแพร่...';
+  $('#aPub').onclick=async()=>{if(S.records.length<100&&!confirm(`⚠️ ข้อมูลในเครื่องนี้มีแค่ ${S.records.length} รายการ (ปกติมีกว่า 300) อาจเป็นข้อมูลไม่ครบ\nถ้าเผยแพร่ ข้อมูลออนไลน์จะเหลือเท่านี้ ยืนยันหรือไม่?`))return;if(!confirm(`เผยแพร่ข้อมูลในเครื่องนี้ (${S.records.length} รายการ) ขึ้นระบบ? ข้อมูลออนไลน์เดิมจะถูกแทนที่`))return;const b=$('#aPub');b.disabled=true;b.textContent='กำลังเผยแพร่...';
     const r=await api('publish',{data:await payload()});b.disabled=false;b.textContent='⬆️ เผยแพร่ข้อมูลในเครื่องนี้ขึ้นระบบ';if(!r.ok)return alert(r.error);S.lastPublish=r.at;save();logc('เผยแพร่ข้อมูลขึ้นระบบออนไลน์');toast('เผยแพร่เรียบร้อย');renderAccess();};
   $('#aPull').onclick=async()=>{if(!confirm('โหลดข้อมูลจากระบบมาแทนข้อมูลในเครื่องนี้?'))return;if(await pullServer()){toast('โหลดเรียบร้อย');fillSelects();renderAccess();}};
 }
@@ -830,10 +830,10 @@ ${d.logs.map(l=>`<tr><td class="small">${tm(l['เวลา'])}</td><td>${esc(l[
 (async()=>{
   if(ONLINE){ROLE=await gateWait();if(ROLE==='viewer')DBN='yala-view';}
   try{IDB=await idb();S=await iget('kv','state');}catch(e){alert('เบราว์เซอร์นี้ไม่รองรับการเก็บข้อมูล');return;}
-  if(ONLINE&&(ROLE==='viewer'||!S)){if(!await pullServer())return;S=await iget('kv','state');}
+  if(ONLINE&&(ROLE==='viewer'||!S||(S.records||[]).length<50)){if(!await pullServer())return;S=await iget('kv','state');}
   if(!S){S=seedState();try{const o=JSON.parse(localStorage.getItem('yala-directory-v4')||'null');if(o&&o.records&&o.records.length){const m={};o.records.forEach(r=>m[r.id]=r);S.records.forEach(r=>{const x=m[r.id];if(x)FIELDS.forEach(f=>{if(x[f])r[f]=x[f];});});logc('ดึงข้อมูลที่แก้ไขไว้ในระบบเดิมมาใส่');}}catch(_){}await iput('kv','state',S);}
   if(migrate(S))await iput('kv','state',S);
-  {const done=S.updB||(S.mig>=11?1:0),todo=UPD.filter(x=>(x.b||1)>done);
+  {const done=S.updB||(S.mig>=11?1:0),todo=UPD.filter(x=>(x.b||1)>done&&(!ONLINE||S.records.some(r=>r.id===x.target)));
    if(todo.length&&ROLE!=='viewer'){fillSelects();try{await applyGF(todo,true);}catch(e){console.error(e);}S.mig=Math.max(S.mig||0,11);S.updB=UPDB;await iput('kv','state',S);toast(ONLINE?'เพิ่มรูป/ข้อมูลใหม่ในเครื่องแล้ว — กด "เผยแพร่" ในแท็บสิทธิ์ผู้ใช้เพื่อส่งขึ้นระบบ':'อัปเดตข้อมูลหัวหน้าส่วนล่าสุดแล้ว');}}
   fillSelects();if(S.settings.vStyle==='table')$('#vStyle').value='table';renderSearch();
   if(ONLINE)roleUI();
