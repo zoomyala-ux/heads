@@ -743,7 +743,7 @@ function gateHTML(){
 function gBody(h){$('#gBody').innerHTML=h;}
 function gLogin(msg,cls){
   if(GMODE==='admin'){gBody(`${msg?`<div class="gm ${cls||''}">${msg}</div>`:''}<label>รหัสแอดมิน<input type="password" id="gPw" autocomplete="current-password"></label><div class="gl"><button class="btn" id="gPwB" style="width:100%;padding:10px">เข้าสู่ระบบแอดมิน</button></div>`);
-    const go=()=>{const v=$('#gPw').value;if(!v)return $('#gPw').focus();ADMPW=v;gCheck();};$('#gPwB').onclick=go;$('#gPw').onkeydown=e=>{if(e.key==='Enter')go();};setTimeout(()=>{const e=$('#gPw');if(e)e.focus();},50);return;}
+    const go=()=>{const v=$('#gPw').value;if(!v)return $('#gPw').focus();ADMPW=v;SID=null;try{localStorage.removeItem('sid');}catch(_){}gCheck();};$('#gPwB').onclick=go;$('#gPw').onkeydown=e=>{if(e.key==='Enter')go();};setTimeout(()=>{const e=$('#gPw');if(e)e.focus();},50);return;}
   gBody(`${msg?`<div class="gm ${cls||''}">${msg}</div>`:''}<div class="small muted" style="text-align:center">${GMODE==='admin'?'เข้าสู่ระบบด้วยบัญชี Google ของแอดมิน':'เข้าสู่ระบบด้วยบัญชี Gmail ของท่าน<br>ครั้งแรกต้องกรอกข้อมูลผู้ขอดู และรอแอดมินอนุมัติ'}</div><div class="gb" id="gBtn"></div>`);
   try{google.accounts.id.renderButton($('#gBtn'),{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'th',width:280});}catch(_){$('#gBtn').textContent='กำลังโหลดปุ่มเข้าสู่ระบบ...';}
 }
@@ -751,7 +751,7 @@ function gOut(){try{google.accounts.id.disableAutoSelect();}catch(_){}TOKEN=null
 function gateWait(){return new Promise(res=>{
   window.__gateRes=res;gateHTML();gLogin();
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
-  s.onload=()=>{google.accounts.id.initialize({client_id:ONLINE.clientId,auto_select:true,cancel_on_tap_outside:false,callback:r=>{TOKEN=r.credential;sessionStorage.setItem('tk',TOKEN);if(reTok){const f=reTok;reTok=null;f(true);return;}gCheck();}});
+  s.onload=()=>{google.accounts.id.initialize({client_id:ONLINE.clientId,auto_select:true,cancel_on_tap_outside:false,callback:r=>{TOKEN=r.credential;sessionStorage.setItem('tk',TOKEN);if(!reTok){SID=null;try{localStorage.removeItem('sid');}catch(_){}}if(reTok){const f=reTok;reTok=null;f(true);return;}gCheck();}});
     const tk=sessionStorage.getItem('tk');if(SID){GMODE=localStorage.getItem('srole')==='admin'?'admin':'user';gCheck();}else if(ADMPW!==null){GMODE='admin';gCheck();}else if(tk){TOKEN=tk;gCheck();}else{gLogin();google.accounts.id.prompt();}};
   s.onerror=()=>{if(GMODE!=='admin')gLogin('โหลดระบบเข้าสู่ระบบของ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า','bad');};
   document.head.appendChild(s);
@@ -764,7 +764,7 @@ async function gCheck(){
   ME=st;const who=`<div class="small muted" style="text-align:center">${esc(st.email)} · <a id="gSw" style="cursor:pointer;color:var(--pri2)">เปลี่ยนบัญชี</a></div>`;
   const done=role=>{$('#gate').remove();window.__gateRes(role);};
   if(st.role==='admin')return done('admin');
-  if(GMODE==='admin'){gBody(`<div class="gm bad">บัญชีนี้ไม่ใช่แอดมิน</div>${who}`);return bindSw();}
+  if(GMODE==='admin'){SID=null;ADMPW=null;try{localStorage.removeItem('sid');}catch(_){}sessionStorage.removeItem('apw');return gLogin('บัญชี Gmail นี้ไม่ใช่แอดมิน — ใส่รหัสแอดมินเพื่อเข้าระบบ','bad');}
   if(st.role==='อนุมัติ')return done('viewer');
   if(st.role==='รออนุมัติ'){gBody(`<div class="gm">⏳ ส่งคำขอแล้ว รอแอดมินอนุมัติ<br><span class="small">ยื่นเมื่อ ${thDate(st.req&&st.req['ยื่นคำขอเมื่อ'])} · เมื่ออนุมัติแล้วจะมีอีเมลแจ้ง</span></div>${who}<div class="gl"><button class="btn" id="gRe">ตรวจสอบอีกครั้ง</button></div>`);$('#gRe').onclick=gCheck;return bindSw();}
   const q=st.req||{},note=st.role==='ไม่อนุมัติ'?'<div class="gm bad">คำขอครั้งก่อนไม่ได้รับอนุมัติ ยื่นใหม่ได้</div>':st.role==='ยกเลิกสิทธิ์'?'<div class="gm bad">สิทธิ์เข้าดูถูกยกเลิกแล้ว ยื่นขอใหม่ได้</div>':'';
