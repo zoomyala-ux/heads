@@ -853,7 +853,7 @@ async function updForm(who){
 <label>ค้นหา<input id="u_q" placeholder="พิมพ์ชื่อหน่วยงานหรือตำแหน่ง เช่น ที่ดิน, นายอำเภอ"></label>
 <label>กลุ่มหน่วยงาน<select id="u_g"><option value="">— ทุกกลุ่ม —</option></select></label>
 <label>ตำแหน่ง / หน่วยงาน<select id="u_r"><option value="">กำลังโหลดรายการ...</option></select></label>
-<div class="small" style="margin-top:6px">หน่วยงานของท่านยังไม่มีในรายการ? <a id="u_new" style="cursor:pointer;color:var(--pri2);font-weight:700">➕ กรอกเพิ่มหน่วยงานใหม่</a></div>
+<button type="button" id="u_new" style="display:block;width:100%;margin-top:12px;padding:12px;border:2px dashed #f59e0b;background:#fffbeb;color:#92400e;border-radius:10px;font:inherit;font-size:17px;font-weight:700;cursor:pointer">➕ หน่วยงานของท่านยังไม่มีในรายการ?<br><span style="font-size:15px;font-weight:600">กดที่นี่เพื่อกรอกเพิ่มหน่วยงานใหม่</span></button>
 <div id="u_box"></div>`);
   bindSw();$('#u_new').onclick=()=>{$('#u_r').value='';updNew(who);};
   if(!UPD_U){const d=await api('units');if(!d.ok)return gBody(`<div class="gm bad">${esc(d.error||'โหลดรายการไม่สำเร็จ')}</div>${who}`);UPD_U=d;}
