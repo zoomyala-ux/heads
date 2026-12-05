@@ -356,6 +356,7 @@ const TYPES=['ที่ว่าการอำเภอ','สถานีตำ
 const typeOf=r=>{const u=(r.unit||'').replace(/^ศุนย์/,'ศูนย์').replace('ศูนย์เสริม','ศูนย์ส่งเสริม');const t=TYPES.find(t=>u.startsWith(t));if(t)return t;if(/จังหวัดยะลา$/.test(u)&&u.startsWith('สำนักงาน'))return 'สำนักงานระดับจังหวัด';return 'หน่วยงานอื่นๆ';};
 
 
+const showU=r=>{const u=(r.unit||'').trim();return !!u&&u!==fullPos(r).t.trim()&&u!==(r.position||'').trim();};
 function fullPos(r){
   const p=(r.position||'').trim(),u=(r.unit||'').trim();
   if(/อำเภอ$/.test(p)){const d=r.district||((u.match(/อำเภอ(\S+)/)||[])[1]||'');if(d)return {t:p+d,app:true};}
@@ -419,12 +420,12 @@ async function renderSearch(){
     h+=`<div class="gh">${esc(k)}<span>${arr.length} รายการ</span></div>`;
     let ps=null;const sh=(r,tbl)=>{if(mode!=='group'||!r.sub||r.sub===ps)return '';ps=r.sub;return tbl?`<tr><td colspan="5" class="subh">${esc(r.sub)}</td></tr>`:`<div class="subh">${esc(r.sub)}</div>`;};
     const fx=mode==='group'&&a.some(r=>r.lead);const bk=r=>fx&&r.lead?'<div class="brk"></div>':'';
-    const CARD=r=>`<div class="pc${r.lead&&mode==='group'?' lead':''}${tierC(r)}" data-id="${r.id}"><div class="ph" data-ph="${r.photo?r.id:''}">👤</div><div style="min-width:0"><div class="t">${hl(fullPos(r).t)}</div><div>${r.name?hl(r.name):vac(r)?'<span class="tag">รอการแต่งตั้ง</span>':'<span class="tag w">ยังไม่มีชื่อ</span>'}</div><div class="u">${fullPos(r).app?'':hl(r.unit)}${r.district&&!(mode==='group'&&subD(r))?(fullPos(r).app?'':' · ')+'อ.'+esc(r.district):''}${mode!=='group'?'<br>'+esc(gOf(r.group).name):''}</div><div class="tel">${r.mobile||r.mobile2?'📱 '+[r.mobile,r.mobile2].filter((v,i,a)=>v&&a.indexOf(v)===i).map(tel).join(' , ')+' ':''}${r.tel?'☎ '+tel(r.tel):''}</div></div></div>`;
+    const CARD=r=>`<div class="pc${r.lead&&mode==='group'?' lead':''}${tierC(r)}" data-id="${r.id}"><div class="ph" data-ph="${r.photo?r.id:''}">👤</div><div style="min-width:0"><div class="t">${hl(fullPos(r).t)}</div><div>${r.name?hl(r.name):vac(r)?'<span class="tag">รอการแต่งตั้ง</span>':'<span class="tag w">ยังไม่มีชื่อ</span>'}</div><div class="u">${showU(r)?hl(r.unit):''}${r.district&&!(mode==='group'&&subD(r))?(showU(r)?' · ':'')+'อ.'+esc(r.district):''}${mode!=='group'?'<br>'+esc(gOf(r.group).name):''}</div><div class="tel">${r.mobile||r.mobile2?'📱 '+[r.mobile,r.mobile2].filter((v,i,a)=>v&&a.indexOf(v)===i).map(tel).join(' , ')+' ':''}${r.tel?'☎ '+tel(r.tel):''}</div></div></div>`;
     if(style==='card'){let o='';for(let i=0;i<a.length;i++){const r=a[i];
       if(mode==='group'&&tierC(r)){let sc=[];while(i+1<a.length&&/^เลขานุการ/.test(a[i+1].position||'')&&!tierC(a[i+1]))sc.push(a[++i]);o+=sh(r)+`<div class="trio">${CARD(r)}${sc.length?`<div class="secs">${sc.map(CARD).join('')}</div>`:''}</div>`;}
       else o+=sh(r)+bk(r)+CARD(r)+bk(r);}
       h+=`<div class="cards${fx?' fx':''}">`+o+'</div>';}
-    else h+=`<table class="t"><tr><th style="width:30%">หน่วยงาน / ตำแหน่ง</th><th>ชื่อ-สกุล</th><th title="โทรศัพท์">☎</th><th title="มือถือ">📱</th><th title="อีเมล / เว็บไซต์">✉️ 🌐</th></tr>`+a.map(r=>sh(r,1)+`<tr class="cl" data-id="${r.id}"><td>${fullPos(r).app?'<b>'+hl(fullPos(r).t)+'</b>':'<b>'+hl(r.unit)+'</b><br>'+hl(r.position)}${r.district&&!(mode==='group'&&subD(r))?' <span class="muted small">อ.'+esc(r.district)+'</span>':''}</td><td>${r.name?hl(r.name):vac(r)?'<span class="tag">รอการแต่งตั้ง</span>':'<span class="tag w">ยังไม่มีชื่อ</span>'}</td><td>${tel(r.tel)}${r.fax?'<br><span class="small muted">📠 '+esc(r.fax)+'</span>':''}</td><td>${tel(r.mobile)}${r.mobile2?'<br>'+tel(r.mobile2):''}</td><td class="small">${esc(r.email)}</td></tr>`).join('')+'</table>';
+    else h+=`<table class="t"><tr><th style="width:30%">หน่วยงาน / ตำแหน่ง</th><th>ชื่อ-สกุล</th><th title="โทรศัพท์">☎</th><th title="มือถือ">📱</th><th title="อีเมล / เว็บไซต์">✉️ 🌐</th></tr>`+a.map(r=>sh(r,1)+`<tr class="cl" data-id="${r.id}"><td>${fullPos(r).app?'<b>'+hl(fullPos(r).t)+'</b>'+(showU(r)?'<br>'+hl(r.unit):''):'<b>'+hl(r.unit)+'</b><br>'+hl(r.position)}${r.district&&!(mode==='group'&&subD(r))?' <span class="muted small">อ.'+esc(r.district)+'</span>':''}</td><td>${r.name?hl(r.name):vac(r)?'<span class="tag">รอการแต่งตั้ง</span>':'<span class="tag w">ยังไม่มีชื่อ</span>'}</td><td>${tel(r.tel)}${r.fax?'<br><span class="small muted">📠 '+esc(r.fax)+'</span>':''}</td><td>${tel(r.mobile)}${r.mobile2?'<br>'+tel(r.mobile2):''}</td><td class="small">${esc(r.email)}</td></tr>`).join('')+'</table>';
   }
   if(rs.length>LIM)h+=`<p class="muted">แสดง ${LIM} รายการแรก — พิมพ์คำค้นหรือเลือกตัวกรองเพื่อจำกัดผล</p>`;
   $('#res').innerHTML=h||'<div class="card muted">ไม่พบข้อมูล</div>';
@@ -621,7 +622,7 @@ $('#bXls').onclick=()=>{
     const rs=sorted(S.records.filter(r=>r.group===g.code&&(st.empty||r.name||vac(r))));if(!rs.length)return;
     M.push({s:{r:A.length,c:0},e:{r:A.length,c:H.length-1}});gr.push(A.length);A.push([g.name]);A.push(H);
     rs.forEach((r,i)=>{const mob=[pv<2?r.mobile:'',pv<1&&r.mobile2!==r.mobile?r.mobile2:''].filter(Boolean).join(' , ');
-      A.push([i+1,fullPos(r).t,r.name||(vac(r)?'รอการแต่งตั้ง':''),fullPos(r).app?'':r.unit,r.district?'อ.'+r.district:'',r.tel,r.fax,r.ext,mob].concat(web?[r.email,r.web]:[]));});
+      A.push([i+1,fullPos(r).t,r.name||(vac(r)?'รอการแต่งตั้ง':''),r.unit,r.district?'อ.'+r.district:'',r.tel,r.fax,r.ext,mob].concat(web?[r.email,r.web]:[]));});
     A.push([]);});
   const ws=XLSX.utils.aoa_to_sheet(A);ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:H.length-1}},{s:{r:1,c:0},e:{r:1,c:H.length-1}},{s:{r:2,c:0},e:{r:2,c:H.length-1}},...M];
   ws['!cols']=[6,34,26,34,14,16,16,9,24,26,24].slice(0,H.length).map(w=>({wch:w}));
@@ -650,12 +651,12 @@ $('#bMake').onclick=async()=>{
     const fxb=!asTable&&st.lay!=='table'&&rs.some(r=>r.lead);
     const flush=()=>{if(!buf)return;main+=asTable?`<table class="tb"><colgroup><col style="width:7%"><col style="width:40%"><col style="width:23%"><col style="width:30%"></colgroup><thead><tr><th>ที่</th><th>หน่วยงาน / ตำแหน่ง</th><th>ชื่อ-สกุล</th><th>ติดต่อ</th></tr></thead><tbody>${buf}</tbody></table>`:`<div class="${st.lay==='card'?'cards':'lst'}${fxb?' fx':''}${nextPB?' pbb':''}">${buf}</div>`;buf='';nextPB=false;};
     let n=0;const done=new Set();let hadTrio=false;
-    const ENT=(r,aid)=>`<div class="ent${r.lead?' lead':''}${tierC(r)}" id="${aid}">${st.lay==='card'&&PIC?`<div class="pic">${imgs[r.id]?`<img src="${imgs[r.id]}">`:''}</div>`:''}<div class="tx"><div class="pos">${e(fullPos(r).t)}</div><div class="nm">${ph(r.name)||(vac(r)?'<i>(รอการแต่งตั้ง)</i>':'<span class="blank">............................</span>')}</div>${r.unit&&r.unit!==r.position&&!fullPos(r).app?`<div class="un">${e(r.unit)}${r.district&&!subD(r)?` · อ.${e(r.district)}`:''}</div>`:(r.district&&!subD(r)&&fullPos(r).app?`<div class="un">อ.${e(r.district)}</div>`:'')}<div class="sm">${contact(r)}</div>${r.note?`<div class="sm i">${e(r.note)}</div>`:''}</div></div>`;
+    const ENT=(r,aid)=>`<div class="ent${r.lead?' lead':''}${tierC(r)}" id="${aid}">${st.lay==='card'&&PIC?`<div class="pic">${imgs[r.id]?`<img src="${imgs[r.id]}">`:''}</div>`:''}<div class="tx"><div class="pos">${e(fullPos(r).t)}</div><div class="nm">${ph(r.name)||(vac(r)?'<i>(รอการแต่งตั้ง)</i>':'<span class="blank">............................</span>')}</div>${showU(r)?`<div class="un">${e(r.unit)}${r.district&&!subD(r)?` · อ.${e(r.district)}`:''}</div>`:(r.district&&!subD(r)&&fullPos(r).app?`<div class="un">อ.${e(r.district)}</div>`:'')}<div class="sm">${contact(r)}</div>${r.note?`<div class="sm i">${e(r.note)}</div>`:''}</div></div>`;
     rs.forEach(r=>{
       if(r.sub&&r.sub!==sub){flush();sub=r.sub;main+=`<h3 class="sub">${e(sub)}</h3>`;}
       n++;const aid='r'+r.id;
       if(r.district){(idx[r.district]=idx[r.district]||[]).push([r.unit||r.position,aid]);}
-      if(asTable)buf+=`<tr id="${aid}"${r.lead?' style="background:#f5f8ff;font-weight:700"':''}><td class="c">${n}</td><td>${fullPos(r).app?`<b>${e(fullPos(r).t)}</b>`:`<b>${e(r.unit)}</b><br>${e(r.position)}`}${r.district&&!subD(r)?` (อ.${e(r.district)})`:''}</td><td>${imgs[r.id]?`<img class="tph" src="${imgs[r.id]}">`:''}${ph(r.name)||(vac(r)?'<i>(รอการแต่งตั้ง)</i>':'<span class="blank">............................</span>')}</td><td class="sm">${contact(r)}</td></tr>`;
+      if(asTable)buf+=`<tr id="${aid}"${r.lead?' style="background:#f5f8ff;font-weight:700"':''}><td class="c">${n}</td><td>${fullPos(r).app?`<b>${e(fullPos(r).t)}</b>${showU(r)?`<br>${e(r.unit)}`:''}`:`<b>${e(r.unit)}</b><br>${e(r.position)}`}${r.district&&!subD(r)?` (อ.${e(r.district)})`:''}</td><td>${imgs[r.id]?`<img class="tph" src="${imgs[r.id]}">`:''}${ph(r.name)||(vac(r)?'<i>(รอการแต่งตั้ง)</i>':'<span class="blank">............................</span>')}</td><td class="sm">${contact(r)}</td></tr>`;
       else if(done.has(r.id)){}
       else if(hadTrio&&st.lay==='card'&&!tierC(r)&&(flush(),main+='<div class="pbk">&#8203;</div>',hadTrio=false,false)){}
       else if(st.lay==='card'&&tierC(r)){const all=sorted(S.records.filter(x=>x.group===g.code));const k=all.findIndex(x=>x.id===r.id);const sc=[];for(let q=k+1;q<all.length&&/^เลขานุการ/.test(all[q].position||'');q++)sc.push(all[q]);sc.forEach(x=>done.add(x.id));hadTrio=true;
@@ -875,7 +876,7 @@ async function updShow(id,who){
   box.innerHTML=`<b style="display:block;margin-top:14px">3. ข้อมูลเดิมในทำเนียบ</b>
 <div style="display:flex;gap:12px;align-items:flex-start;margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:10px">
 <div style="width:84px;height:112px;flex:none;border-radius:8px;background:#f1f5f9;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px">${img?`<img src="${img}" style="width:100%;height:100%;object-fit:cover">`:'👤'}</div>
-<table class="t" style="font-size:14px;flex:1"><tr><td class="muted">ตำแหน่ง</td><td><b>${esc(fullPos(r).t)}</b>${fullPos(r).app?'':'<br><span class="small">'+esc(r.unit)+'</span>'}</td></tr>
+<table class="t" style="font-size:14px;flex:1"><tr><td class="muted">ตำแหน่ง</td><td><b>${esc(fullPos(r).t)}</b>${showU(r)?'<br><span class="small">'+esc(r.unit)+'</span>':''}</td></tr>
 ${UFL.map(([k,t])=>`<tr><td class="muted" style="white-space:nowrap">${t}</td><td>${r[k]?esc(r[k]):'<span class="muted">—</span>'}</td></tr>`).join('')}</table></div>
 ${last?`<div class="small muted" style="margin-top:4px">ปรับปรุงล่าสุด ${thDate(last)}</div>`:''}
 <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="u_ok" style="flex:1;padding:10px;background:#16a34a">✅ ข้อมูลถูกต้องทั้งหมด</button><button class="btn l" id="u_ed" style="flex:1;padding:10px">✏️ มีข้อมูลเปลี่ยนแปลง</button></div>
